@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Букет</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;color-scheme:dark}
+canvas{display:block;touch-action:none;cursor:grab}
+</style>
+</head>
+<body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const P=[],C=[],D=[],V=THREE.Vector3,R=Math.random,TAU=Math.PI*2;
+const col=h=>new THREE.Color(h),white=col('#e8f6ff');
+function add(p,c,delay){P.push(p.x,p.y,p.z);C.push(c.r,c.g,c.b);D.push(delay+R()*.8)}
+function basis(axis){
+  const a=axis.clone().normalize(),u=new V().crossVectors(a,new V(.3,.1,1)).normalize();
+  return[u,a,new V().crossVectors(u,a)];
+}
+const place=(o,B,x,y,z)=>o.clone().addScaledVector(B[0],x).addScaledVector(B[1],y).addScaledVector(B[2],z);
+function petal(o,B,ang,len,wid,lift,curl,c0,c1,delay,n,edge,spots){
+  for(let i=0;i<n;i++){
+    const s=R(),q=R()*2-1,w=wid*Math.pow(Math.sin(Math.PI*Math.pow(s,.75)),.85)*q;
+    const r=len*(s*Math.cos(lift)+.12*curl*s**3),h=len*(s*Math.sin(lift)-curl*s**2.6)+.35*Math.abs(q*w);
+    const c=c0.clone().lerp(c1,s);
+    if(edge&&Math.abs(q)>.6)c.lerp(edge,(Math.abs(q)-.6)*2.5);
+    c.multiplyScalar((.62+.38*Math.min(1,s*1.8))*(1-.25*Math.exp(-((q*9)**2))));
+    if(spots&&s>.15&&s<.6&&R()<.04)c.set('#0b1f6b');
+    add(place(o,B,r*Math.cos(ang)-w*Math.sin(ang),h,r*Math.sin(ang)+w*Math.cos(ang)),c,delay);
+  }
+}
+function lily(o,axis,size,delay){
+  const B=basis(axis),turn=R()*TAU;
+  for(let k=0;k<6;k++)petal(o,B,turn+k*TAU/6,size*(1-.08*(k%2)),size*(.2+.07*(k%2)),.75,.55,col('#0d3c9e'),col('#5fc4ff'),delay,3500,white,true);
+  for(let k=0;k<6;k++){
+    const a=turn+k*1.05,x=Math.cos(a)*.19*size,z=Math.sin(a)*.19*size;
+    for(let i=0;i<150;i++){const s=R();add(place(o,B,x*s,.46*size*s,z*s),col('#cfe08a'),delay+.5)}
+    for(let i=0;i<120;i++)add(place(o,B,x+(R()-.5)*.04,.46*size+(R()-.5)*.02,z+(R()-.5)*.02),col('#e08a1e'),delay+.7);
+  }
+}
+function rose(o,axis,size,color,delay){
+  const B=basis(axis);
+  for(let k=0;k<24;k++){
+    const g=k/23;
+    petal(place(o,B,0,size*.25*(1-g),0),B,k*2.39996,size*(.3+.75*g),size*(.22+.28*g),1.45-1.1*g,.12+.2*g,
+      color.clone().multiplyScalar(.5),color.clone().lerp(col('#ff6a6a'),.1+.25*g),delay,900);
+  }
+}
+// бумага
+for(let i=0;i<110000;i++){
+  const skirt=i%6==0,a=R()*TAU,v=R(),fold=.07*Math.sin(a*11)+.03*Math.sin(a*27);
+  const r=(.17+(skirt?.29:1)*v)*(1+fold*v),y=skirt?-1.55-.47*v:-1.55+1.67*v;
+  const c=col('#a85c70').lerp(col('#ecb4be'),.45+fold*5+.25*v);
+  if((Math.floor(a*60)+Math.floor(v*55))%2==0)c.multiplyScalar(.9);
+  add(new V(r*Math.cos(a),y,r*Math.sin(a)),c,.2+v);
+}
+// бант
+for(let i=0;i<8000;i++){
+  const side=i%2?1:-1,u=R()*TAU,w=R()*2-1,x=side*.19*(1-Math.cos(u));
+  add(new V(x,-1.55+.11*Math.sin(u)*Math.abs(x)/.38+w*.04,.27),white,1.8);
+  add(new V(side*.27*u/TAU+w*.045,-1.57-.42*u/TAU,.27+.14*u/TAU),white,2);
+}
+// купол: розы и лилии вперемешку
+const centre=new V(0,-.05,0),reds=['#d40f1f','#b30818','#e8202c'].map(col);
+for(let i=0;i<30;i++){
+  const y=1-(i+.5)/30*.88,a=i*2.39996+1.2,s=Math.sqrt(1-y*y);
+  const d=new V(s*Math.cos(a),y,s*Math.sin(a)),p=centre.clone().add(new V(d.x,d.y*.82,d.z));
+  if(i%3==1)lily(p.addScaledVector(d,.06),d,.5,2.3+i*.07);
+  else rose(p,d,.29,reds[i%3],2.3+i*.07);
+}
+for(let i=0;i<110;i++){
+  const y=.03+R()*.92,a=R()*TAU,s=Math.sqrt(1-y*y),d=new V(s*Math.cos(a),y,s*Math.sin(a));
+  petal(centre.clone().addScaledVector(d,.72),basis(d),R()*TAU,.36,.11,.3,.15,col('#183a24'),col('#5c804e'),2,500);
+}
+const renderer=new THREE.WebGLRenderer();
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(36,1,.1,50);
+const geo=new THREE.BufferGeometry();
+geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));
+geo.setAttribute('color',new THREE.Float32BufferAttribute(C,3));
+geo.setAttribute('delay',new THREE.Float32BufferAttribute(D,1));
+const last=D.reduce((m,v)=>Math.max(m,v),0);
+geo.attributes.delay.array.forEach((v,i,arr)=>arr[i]=v/last);
+geo.setAttribute('rank',new THREE.Float32BufferAttribute(D.map(()=>R()),1));
+// Цикл (сек): прилёт 0–2.5, сборка 2–11, круги 11–19, рассыпание 19–27, улёт 27–30
+const LOOP=30;
+const uni={time:{value:0},px:{value:1},rot:{value:new THREE.Matrix4()}};
+const mat=new THREE.ShaderMaterial({uniforms:uni,vertexColors:true,
+vertexShader:`uniform float time,px;uniform mat4 rot;attribute float delay,rank;varying vec3 c;
+vec3 path(float t){
+  float a=t*1.5708,enter=smoothstep(0.,2.5,t),leave=smoothstep(27.,29.8,t);
+  vec3 p=vec3(1.3*cos(a),-.5+1.4*smoothstep(2.,11.,t)+.1*sin(t*3.),1.1*sin(a)+.3);
+  return p+(1.-enter)*vec3(-6.5,-1.5,0.)+leave*vec3(6.5,3.,0.);
+}
+float ease(float u){return u*u*u*(u*(u*6.-15.)+10.);}
+void main(){
+  c=color;
+  float sIn=1.8+delay*6.,sOut=19.+(1.-delay)*5.;
+  bool out_=time>sOut;
+  float u=out_?1.-clamp((time-sOut)/3.2,0.,1.):clamp((time-sIn)/3.2,0.,1.);
+  float e=ease(u);
+  vec3 home=(rot*vec4(position,1.)).xyz;
+  vec3 from=path(out_?sOut+3.2:sIn)+.1*sin(position.zxy*37.);
+  vec3 p=mix(from,home,e)+sin(3.14159*e)*.3*sin(vec3(delay*23.,delay*17.+1.,delay*31.+2.)+position*2.);
+  vec4 m=viewMatrix*vec4(p,1.);
+  gl_Position=projectionMatrix*m;
+  bool show=u>0.&&rank<.15+.85*smoothstep(.45,1.,u);
+  gl_PointSize=show?max(1.,px/-m.z*smoothstep(0.,.2,u)):0.;
+  if(!show)gl_Position=vec4(2.,2.,2.,1.);
+}`,
+fragmentShader:`varying vec3 c;void main(){gl_FragColor=vec4(c,1.);}`});
+const bouquet=new THREE.Points(geo,mat);bouquet.frustumCulled=false;
+scene.add(bouquet);
+// бабочка
+const fly=new THREE.Group(),wingMat=new THREE.PointsMaterial({size:.016,vertexColors:true});
+function cloud(q,c){
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(q,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
+  const w=new THREE.Points(g,wingMat);fly.add(w);return w;
+}
+const wings=[-1,1].map(side=>{
+  const q=[],c=[];
+  for(let i=0;i<5000;i++){
+    const a=R()*TAU,r=Math.sqrt(R()),up=i%5<3,x=(up?.17:.12)*(1+Math.cos(a)*r);
+    const thick=(R()-.5)*.045*(1-r*r);                                  // объём крыла
+    q.push(side*x,thick+.25*x*x,(up?-.07:.09)+Math.sin(a)*r*(up?.12:.09));
+    const k=r>.88?col(R()<.12?'#ffffff':'#0b1650'):col('#1d4ed8').lerp(col('#6fe0ff'),r*(.7+.3*R()));
+    c.push(k.r,k.g,k.b);
+  }
+  return cloud(q,c);
+});
+{ // тельце и усики
+  const q=[],c=[],body=col('#27408f'),tip=col('#8fdcff');
+  const dot=(x,y,z,k)=>{q.push(x,y,z);c.push(k.r,k.g,k.b)};
+  for(let i=0;i<900;i++){const v=new V(R()-.5,R()-.5,R()-.5).normalize().multiplyScalar(Math.cbrt(R()));
+    dot(v.x*.028,v.y*.028,v.z*.15+.02,body);if(i%3==0)dot(v.x*.035,v.y*.035,v.z*.035-.15,body)}
+  [-1,1].forEach(k=>{for(let i=0;i<60;i++){const t=i/59;dot(k*.11*t*t,.07*t,-.17-.14*t,tip)}});
+  cloud(q,c);
+}
+scene.add(fly);
+let turn=0,drag=null;
+const el=renderer.domElement;
+el.onpointerdown=e=>{drag=e.clientX;el.setPointerCapture(e.pointerId)};
+el.onpointerup=el.onpointercancel=()=>drag=null;
+el.onpointermove=e=>{if(drag===null)return;turn+=(e.clientX-drag)*.01;drag=e.clientX};
+function resize(){
+  renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();
+  uni.px.value=innerHeight*renderer.getPixelRatio()*.018;
+  cam.position.set(0,-.1,6.4*Math.max(1,.75/cam.aspect));   // камера стоит на месте, без приближения
+}
+onresize=resize;resize();
+const smooth=(a,b,x)=>THREE.MathUtils.smoothstep(x,a,b);
+function path(t){ // та же траектория, что и в шейдере
+  const a=t*1.5708,out=1-smooth(0,2.5,t),leave=smooth(27,29.8,t);
+  return[1.3*Math.cos(a)-6.5*out+6.5*leave,
+    -.5+1.4*smooth(2,11,t)+.1*Math.sin(t*3)-1.5*out+3*leave,1.1*Math.sin(a)+.3];
+}
+const start=performance.now();
+renderer.setAnimationLoop(now=>{
+  const total=Math.max(0,(now-start)/1000),t=total%LOOP;
+  uni.time.value=t;
+  uni.rot.value.makeRotationFromEuler(new THREE.Euler(.5,turn+t/LOOP*TAU,0));
+  fly.position.set(...path(t));
+  const next=path(t+.05);
+  fly.rotation.set(.6,Math.atan2(fly.position.x-next[0],fly.position.z-next[2]),0);
+  wings.forEach((w,i)=>w.rotation.z=(i?1:-1)*.9*Math.sin(total*17));
+  renderer.render(scene,cam);
+});
+</script>
+</body>
+</html>
